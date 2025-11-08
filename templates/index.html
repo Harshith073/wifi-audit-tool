@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WiFi Network Scanner</title>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .wifi-icon {
+            font-size: 40px;
+        }
+
+        .subtitle {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .controls {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-danger {
+            background: #f56565;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #e53e3e;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(245, 101, 101, 0.4);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-left: auto;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #cbd5e0;
+            animation: pulse 2s infinite;
+        }
+
+        .status-indicator.active {
+            background: #48bb78;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .networks-container {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        .networks-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        .networks-title {
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .last-update {
+            font-size: 12px;
+            color: #999;
+        }
+
+        .network-grid {
+            display: grid;
+            gap: 15px;
+        }
+
+        .network-card {
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 20px;
+            transition: all 0.3s ease;
+            background: #fafafa;
+        }
+
+        .network-card:hover {
+            border-color: #667eea;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.2);
+            transform: translateY(-2px);
+        }
+
+        .network-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            margin-bottom: 15px;
+        }
+
+        .network-ssid {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            word-break: break-all;
+        }
+
+        .network-encryption {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .enc-open { background: #fed7d7; color: #c53030; }
+        .enc-wep { background: #feebc8; color: #c05621; }
+        .enc-wpa { background: #fefcbf; color: #975a16; }
+        .enc-wpa2 { background: #c6f6d5; color: #22543d; }
+        .enc-wpa3 { background: #b2f5ea; color: #234e52; }
+        .enc-unknown { background: #e2e8f0; color: #4a5568; }
+
+        .network-details {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .detail-item {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .detail-label {
+            font-size: 11px;
+            color: #999;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .detail-value {
+            font-size: 14px;
+            color: #333;
+            font-weight: 600;
+        }
+
+        .signal-container {
+            margin-top: 15px;
+        }
+
+        .signal-bar-bg {
+            height: 30px;
+            background: #e2e8f0;
+            border-radius: 15px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .signal-bar-fill {
+            height: 100%;
+            border-radius: 15px;
+            transition: width 0.5s ease;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 15px;
+            color: white;
+            font-weight: bold;
+            font-size: 13px;
+        }
+
+        .signal-excellent { background: linear-gradient(90deg, #48bb78, #38a169); }
+        .signal-good { background: linear-gradient(90deg, #68d391, #48bb78); }
+        .signal-fair { background: linear-gradient(90deg, #f6ad55, #ed8936); }
+        .signal-weak { background: linear-gradient(90deg, #fc8181, #f56565); }
+        .signal-very-weak { background: linear-gradient(90deg, #feb2b2, #fc8181); }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+
+        .empty-state-icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #667eea;
+        }
+
+        .spinner {
+            border: 4px solid #e2e8f0;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .chart-container {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        @media (max-width: 768px) {
+            .controls {
+                flex-direction: column;
+            }
+
+            .status {
+                margin-left: 0;
+                width: 100%;
+                justify-content: center;
+            }
+
+            .network-details {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>
+                <span class="wifi-icon">📡</span>
+                WiFi Network Scanner
+            </h1>
+            <p class="subtitle">Platform: <strong id="platform">{{ platform }}</strong> | Real-time wireless network monitoring and analysis</p>
+        </div>
+
+        <div class="controls">
+            <button id="scanBtn" class="btn btn-primary" onclick="singleScan()">🔍 Scan Once</button>
+            <button id="liveBtn" class="btn btn-primary" onclick="startLiveScan()">▶️ Start Live Scan</button>
+            <button id="stopBtn" class="btn btn-danger" onclick="stopLiveScan()" disabled>⏹️ Stop Live Scan</button>
+
+            <label style="display: flex; align-items: center; gap: 8px;">
+                Interval:
+                <input type="number" id="intervalInput" min="3" max="60" value="5" style="width: 60px; padding: 8px; border: 2px solid #e2e8f0; border-radius: 6px;">
+                <span style="font-size: 12px; color: #666;">seconds</span>
+            </label>
+
+            <div class="status">
+                <span class="status-indicator" id="statusIndicator"></span>
+                <span id="statusText">Idle</span>
+            </div>
+        </div>
+
+        <div class="stats">
+            <div class="stat-card">
+                <div class="stat-value" id="networkCount">0</div>
+                <div class="stat-label">Networks Found</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="secureCount">0</div>
+                <div class="stat-label">Secure Networks</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="openCount">0</div>
+                <div class="stat-label">Open Networks</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="avgSignal">0</div>
+                <div class="stat-label">Avg Signal (dBm)</div>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <canvas id="signalChart"></canvas>
+        </div>
+
+        <div class="networks-container">
+            <div class="networks-header">
+                <h2 class="networks-title">Detected Networks</h2>
+                <span class="last-update" id="lastUpdate">No data yet</span>
+            </div>
+            <div id="networksGrid" class="network-grid">
+                <div class="empty-state">
+                    <div class="empty-state-icon">📡</div>
+                    <p>Click "Scan Once" or "Start Live Scan" to detect nearby WiFi networks</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io('/wifi');
+        let chart = null;
+
+        // Initialize chart
+        function initChart() {
+            const ctx = document.getElementById('signalChart').getContext('2d');
+            chart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Signal Strength (dBm)',
+                        data: [],
+                        backgroundColor: 'rgba(102, 126, 234, 0.6)',
+                        borderColor: 'rgba(102, 126, 234, 1)',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    aspectRatio: 3,
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            min: -100,
+                            max: -30,
+                            title: {
+                                display: true,
+                                text: 'Signal Strength (dBm)'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Network SSID'
+                            }
+                        }
+                    },
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Signal Strength Distribution',
+                            font: { size: 16 }
+                        },
+                        legend: {
+                            display: false
+                        }
+                    }
+                }
+            });
+        }
+
+        // Update chart with network data
+        function updateChart(networks) {
+            if (!chart) initChart();
+
+            const labels = networks.slice(0, 15).map(n => n.ssid.substring(0, 15));
+            const data = networks.slice(0, 15).map(n => n.signal_strength);
+
+            chart.data.labels = labels;
+            chart.data.datasets[0].data = data;
+            chart.update();
+        }
+
+        // Socket event handlers
+        socket.on('connect', function() {
+            console.log('Connected to server');
+        });
+
+        socket.on('connected', function(data) {
+            console.log('Platform:', data.platform);
+        });
+
+        socket.on('scan_update', function(data) {
+            updateNetworks(data.networks);
+            updateStats(data.networks);
+            updateChart(data.networks);
+            document.getElementById('lastUpdate').textContent = 'Last update: ' + data.timestamp;
+        });
+
+        socket.on('scan_started', function(data) {
+            setScanning(true);
+            document.getElementById('statusText').textContent = `Scanning every ${data.interval}s`;
+        });
+
+        socket.on('scan_stopped', function() {
+            setScanning(false);
+            document.getElementById('statusText').textContent = 'Idle';
+        });
+
+        socket.on('scan_error', function(data) {
+            alert('Scan error: ' + data.error);
+        });
+
+        // UI functions
+        function singleScan() {
+            document.getElementById('statusText').textContent = 'Scanning...';
+            document.getElementById('statusIndicator').classList.add('active');
+            socket.emit('single_scan');
+            setTimeout(() => {
+                if (!document.getElementById('liveBtn').disabled) {
+                    document.getElementById('statusText').textContent = 'Idle';
+                    document.getElementById('statusIndicator').classList.remove('active');
+                }
+            }, 3000);
+        }
+
+        function startLiveScan() {
+            const interval = parseInt(document.getElementById('intervalInput').value);
+            socket.emit('start_scan', { interval: interval });
+        }
+
+        function stopLiveScan() {
+            socket.emit('stop_scan');
+        }
+
+        function setScanning(isScanning) {
+            document.getElementById('liveBtn').disabled = isScanning;
+            document.getElementById('stopBtn').disabled = !isScanning;
+            document.getElementById('scanBtn').disabled = isScanning;
+            document.getElementById('intervalInput').disabled = isScanning;
+
+            const indicator = document.getElementById('statusIndicator');
+            if (isScanning) {
+                indicator.classList.add('active');
+            } else {
+                indicator.classList.remove('active');
+            }
+        }
+
+        function getEncryptionClass(encryption) {
+            const enc = encryption.toLowerCase();
+            if (enc.includes('open') || enc === 'unknown') return 'enc-open';
+            if (enc.includes('wep')) return 'enc-wep';
+            if (enc.includes('wpa3')) return 'enc-wpa3';
+            if (enc.includes('wpa2')) return 'enc-wpa2';
+            if (enc.includes('wpa')) return 'enc-wpa';
+            return 'enc-unknown';
+        }
+
+        function getSignalClass(quality) {
+            const q = quality.toLowerCase();
+            if (q === 'excellent') return 'signal-excellent';
+            if (q === 'good') return 'signal-good';
+            if (q === 'fair') return 'signal-fair';
+            if (q === 'weak') return 'signal-weak';
+            return 'signal-very-weak';
+        }
+
+        function updateNetworks(networks) {
+            const grid = document.getElementById('networksGrid');
+
+            if (!networks || networks.length === 0) {
+                grid.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📡</div>
+                        <p>No networks found in this scan</p>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = networks.map(network => `
+                <div class="network-card">
+                    <div class="network-header">
+                        <div class="network-ssid">${escapeHtml(network.ssid)}</div>
+                        <div class="network-encryption ${getEncryptionClass(network.encryption)}">
+                            ${network.encryption}
+                        </div>
+                    </div>
+                    <div class="network-details">
+                        <div class="detail-item">
+                            <span class="detail-label">BSSID</span>
+                            <span class="detail-value">${network.bssid}</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Channel</span>
+                            <span class="detail-value">${network.channel}</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Frequency</span>
+                            <span class="detail-value">${network.frequency.toFixed(3)} GHz</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Quality</span>
+                            <span class="detail-value">${network.signal_quality}</span>
+                        </div>
+                    </div>
+                    <div class="signal-container">
+                        <div class="signal-bar-bg">
+                            <div class="signal-bar-fill ${getSignalClass(network.signal_quality)}"
+                                 style="width: ${network.signal_percent}%">
+                                ${network.signal_strength} dBm
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateStats(networks) {
+            document.getElementById('networkCount').textContent = networks.length;
+
+            const secureCount = networks.filter(n =>
+                !n.encryption.toLowerCase().includes('open') &&
+                n.encryption.toLowerCase() !== 'unknown'
+            ).length;
+            document.getElementById('secureCount').textContent = secureCount;
+            document.getElementById('openCount').textContent = networks.length - secureCount;
+
+            if (networks.length > 0) {
+                const avgSignal = Math.round(
+                    networks.reduce((sum, n) => sum + n.signal_strength, 0) / networks.length
+                );
+                document.getElementById('avgSignal').textContent = avgSignal;
+            } else {
+                document.getElementById('avgSignal').textContent = '0';
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Initialize chart on load
+        initChart();
+    </script>
+</body>
+</html>
